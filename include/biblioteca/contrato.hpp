@@ -7,7 +7,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "biblioteca/acervo.hpp"
+#include "biblioteca/colecao.hpp"
 #include "biblioteca/contador_de_instancias.hpp"
 #include "biblioteca/dvd.hpp"
 #include "biblioteca/item_acervo.hpp"
@@ -67,6 +67,13 @@ static_assert(std::is_base_of_v<std::vector<std::unique_ptr<biblioteca::ItemAcer
 static_assert(!std::is_convertible_v<biblioteca::Acervo*,
                                      std::vector<std::unique_ptr<biblioteca::ItemAcervo>>*>,
               "R9: Acervo* NAO pode converter para vector* (a heranca deve ser privada)");
+
+// Unidade III (T1): Acervo e EstanteDeLivros vêm do mesmo template, mas são
+// dois tipos sem parentesco nenhum
+static_assert(!std::is_same_v<biblioteca::Acervo, biblioteca::EstanteDeLivros>,
+              "T1: Colecao<ItemAcervo> e Colecao<Livro> devem ser tipos distintos");
+static_assert(!std::is_convertible_v<biblioteca::EstanteDeLivros*, biblioteca::Acervo*>,
+              "T1: uma colecao de livros nao converte para o acervo geral");
 
 // Unidade III (T4): cada concreta conta com o SEU contador. Herdar de
 // ContadorDeInstancias<ItemAcervo> compilaria e juntaria todos num contador só.

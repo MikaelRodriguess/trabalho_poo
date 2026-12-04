@@ -3,7 +3,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "biblioteca/acervo.hpp"
+#include "biblioteca/colecao.hpp"
 #include "biblioteca/contrato.hpp"
 #include "biblioteca/dvd.hpp"
 #include "biblioteca/item_acervo.hpp"
