@@ -16,7 +16,10 @@ add_library(biblioteca_core
     src/item_acervo.cpp
     src/livro.cpp
     src/revista.cpp
-    src/dvd.cpp)
+    src/dvd.cpp
+    src/recusa.cpp
+    src/erro.cpp
+    src/catalogacao.cpp)
 target_include_directories(biblioteca_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(biblioteca_core PRIVATE ${PORTAO_DE_AVISOS})
 
@@ -24,3 +27,7 @@ target_compile_options(biblioteca_core PRIVATE ${PORTAO_DE_AVISOS})
 add_executable(demo src/main.cpp)
 target_link_libraries(demo PRIVATE biblioteca_core)
 target_compile_options(demo PRIVATE ${PORTAO_DE_AVISOS})
+# Caminho absoluto do catálogo de exemplo: a demonstração acha o arquivo
+# qualquer que seja a pasta de onde ela é executada.
+target_compile_definitions(demo PRIVATE
+    CATALOGO_EXEMPLO="${CMAKE_CURRENT_SOURCE_DIR}/dados/catalogo.txt")

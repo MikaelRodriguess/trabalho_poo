@@ -1,0 +1,7 @@
+livro;Grande Sertao: Veredas;1956;Joao Guimaraes Rosa
+revista;Revista Piaui;2024;219
+dvd;Cidade de Deus;2002;130
+livro;O Cortico;;Aluisio Azevedo
+cd;Tropicalia ou Panis et Circencis;1968;Varios
+dvd;Bacurau;2019;noventa
+livro;Iracema;1865
