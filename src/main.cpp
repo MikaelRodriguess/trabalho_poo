@@ -18,14 +18,16 @@ using biblioteca::Revista;
 
 namespace {
 
-int vivos_total() { return Livro::get_vivos() + Revista::get_vivos() + Dvd::get_vivos(); }
+// Cada concreta tem o seu contador (CRTP): o total é a soma dos três.
+int vivos_total() { return Livro::vivos + Revista::vivos + Dvd::vivos; }
 
 void imprimir_contadores(const char* momento) {
-  std::cout << "  " << momento << ": livros vivos=" << Livro::get_vivos()
-            << " criados=" << Livro::get_criados() << " | revistas vivos=" << Revista::get_vivos()
-            << " criados=" << Revista::get_criados() << " | dvds vivos=" << Dvd::get_vivos()
-            << " criados=" << Dvd::get_criados() << " | total vivos=" << vivos_total() << "\n";
+  std::cout << "  " << momento << ": livros vivos=" << Livro::vivos
+            << " criados=" << Livro::criados << " | revistas vivos=" << Revista::vivos
+            << " criados=" << Revista::criados << " | dvds vivos=" << Dvd::vivos
+            << " criados=" << Dvd::criados << " | total vivos=" << vivos_total() << "\n";
 }
+
 
 const char* sim_nao(bool valor) { return valor ? "ok" : "recusado"; }
 

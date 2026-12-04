@@ -3,12 +3,7 @@
 namespace biblioteca {
 
 Dvd::Dvd(const std::string& titulo, int ano, int duracao_minutos)
-    : ItemAcervo(titulo, ano), duracao_minutos_(exigir_positivo(duracao_minutos, "duracao")) {
-  ++criados_;
-  ++vivos_;
-}
-
-Dvd::~Dvd() { --vivos_; }
+    : ItemAcervo(titulo, ano), duracao_minutos_(exigir_positivo(duracao_minutos, "duracao")) {}
 
 std::string Dvd::tipo() const { return "DVD"; }
 

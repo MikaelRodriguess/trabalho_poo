@@ -3,13 +3,7 @@
 namespace biblioteca {
 
 Livro::Livro(const std::string& titulo, int ano, const std::string& autor)
-    : ItemAcervo(titulo, ano), autor_(exigir_nao_vazio(autor, "autor")) {
-  // No corpo: só conta se a validação passou e o objeto de fato nasceu.
-  ++criados_;
-  ++vivos_;
-}
-
-Livro::~Livro() { --vivos_; }
+    : ItemAcervo(titulo, ano), autor_(exigir_nao_vazio(autor, "autor")) {}
 
 bool Livro::renovar() {
   if (esta_disponivel() || renovacoes_feitas_ >= max_renovacoes) return false;

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "biblioteca/acervo.hpp"
+#include "biblioteca/contador_de_instancias.hpp"
 #include "biblioteca/dvd.hpp"
 #include "biblioteca/item_acervo.hpp"
 #include "biblioteca/livro.hpp"
@@ -66,3 +67,17 @@ static_assert(std::is_base_of_v<std::vector<std::unique_ptr<biblioteca::ItemAcer
 static_assert(!std::is_convertible_v<biblioteca::Acervo*,
                                      std::vector<std::unique_ptr<biblioteca::ItemAcervo>>*>,
               "R9: Acervo* NAO pode converter para vector* (a heranca deve ser privada)");
+
+// Unidade III (T4): cada concreta conta com o SEU contador. Herdar de
+// ContadorDeInstancias<ItemAcervo> compilaria e juntaria todos num contador só.
+static_assert(std::is_base_of_v<biblioteca::ContadorDeInstancias<biblioteca::Livro>,
+                                biblioteca::Livro>,
+              "T4: Livro deve herdar de ContadorDeInstancias<Livro>, e nao de outro T");
+static_assert(std::is_base_of_v<biblioteca::ContadorDeInstancias<biblioteca::Revista>,
+                                biblioteca::Revista>,
+              "T4: Revista deve herdar de ContadorDeInstancias<Revista>, e nao de outro T");
+static_assert(std::is_base_of_v<biblioteca::ContadorDeInstancias<biblioteca::Dvd>,
+                                biblioteca::Dvd>,
+              "T4: Dvd deve herdar de ContadorDeInstancias<Dvd>, e nao de outro T");
+static_assert(!std::is_polymorphic_v<biblioteca::ContadorDeInstancias<biblioteca::Livro>>,
+              "T4: a base do CRTP nao pode ter funcao virtual (nao e usada por ponteiro)");

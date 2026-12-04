@@ -3,12 +3,7 @@
 namespace biblioteca {
 
 Revista::Revista(const std::string& titulo, int ano, int numero_edicao)
-    : ItemAcervo(titulo, ano), numero_edicao_(exigir_positivo(numero_edicao, "numero da edicao")) {
-  ++criados_;
-  ++vivos_;
-}
-
-Revista::~Revista() { --vivos_; }
+    : ItemAcervo(titulo, ano), numero_edicao_(exigir_positivo(numero_edicao, "numero da edicao")) {}
 
 std::string Revista::tipo() const { return "Revista"; }
 
