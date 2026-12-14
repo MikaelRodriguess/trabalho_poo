@@ -98,6 +98,73 @@ Com o portão, o aviso `-Wswitch` vira erro (`[-Werror=switch]`):
 cc1plus: all warnings being treated as errors
 ```
 
+# Unidade III — o segundo front-end
+
+## O que o compilador disse
+
+As três quebras foram feitas de propósito, compiladas com `make` e desfeitas em seguida. O código do repositório é o correto.
+
+### Quebra 1: desligar o AUTOMOC
+
+Comentei `set_target_properties(janela PROPERTIES AUTOMOC ON)` no `CMakeLists.txt`. Os dois `.cpp` da janela compilaram. O erro veio na **ligação**, depois de `Linking CXX executable janela`, e quem reclama é o `ld`: a macro `Q_OBJECT` declara funções virtuais que só o moc escreve, e sem elas a vtable de `JanelaDoAcervo` nunca é gerada.
+
+```
+[ 85%] Building CXX object CMakeFiles/janela.dir/gui/janela_do_acervo.cpp.o
+[ 92%] Building CXX object CMakeFiles/janela.dir/gui/main.cpp.o
+[100%] Linking CXX executable janela
+/usr/bin/ld.bfd: CMakeFiles/janela.dir/gui/main.cpp.o: na função "JanelaDoAcervo::~JanelaDoAcervo()":
+main.cpp:(.text._ZN14JanelaDoAcervoD2Ev[_ZN14JanelaDoAcervoD5Ev]+0xd): referência não definida para "vtable for JanelaDoAcervo"
+/usr/bin/ld.bfd: main.cpp:(.text._ZN14JanelaDoAcervoD2Ev[_ZN14JanelaDoAcervoD5Ev]+0x19): referência não definida para "vtable for JanelaDoAcervo"
+/usr/bin/ld.bfd: main.cpp:(.text._ZN14JanelaDoAcervoD2Ev[_ZN14JanelaDoAcervoD5Ev]+0x26): referência não definida para "vtable for JanelaDoAcervo"
+/usr/bin/ld.bfd: CMakeFiles/janela.dir/gui/janela_do_acervo.cpp.o: na função "JanelaDoAcervo::JanelaDoAcervo(QWidget*)":
+janela_do_acervo.cpp:(.text+0xce): referência não definida para "vtable for JanelaDoAcervo"
+/usr/bin/ld.bfd: janela_do_acervo.cpp:(.text+0xdd): referência não definida para "vtable for JanelaDoAcervo"
+/usr/bin/ld.bfd: CMakeFiles/janela.dir/gui/janela_do_acervo.cpp.o:janela_do_acervo.cpp:(.text+0xed): mais referências não definidas para "vtable for JanelaDoAcervo" seguir
+collect2: error: ld returned 1 exit status
+```
+
+### Quebra 2: `VisorDoAcervo` antes de `QWidget`
+
+Troquei a declaração para `class JanelaDoAcervo final : public biblioteca::VisorDoAcervo, public QWidget`. O erro vem da compilação do código que o moc gerou: ele toma a primeira base como a do Qt e procura nela o `staticMetaObject`, que a minha interface de domínio não tem. A primeira mensagem:
+
+```
+/home/mikael-rodrigues/Projetos/trabalho_poo/build/janela_autogen/DMHXEJ42XS/moc_janela_do_acervo.cpp:54:61: error: ‘staticMetaObject’ is not a member of ‘biblioteca::VisorDoAcervo’
+   54 |     QMetaObject::SuperData::link<biblioteca::VisorDoAcervo::staticMetaObject>(),
+      |                                                             ^~~~~~~~~~~~~~~~
+```
+
+Na sequência vieram mais quatro erros, entre eles `‘qt_metacast’ is not a member of ‘biblioteca::VisorDoAcervo’` e `‘qt_metacall’ is not a member of ‘biblioteca::VisorDoAcervo’`.
+
+### Quebra 3: uma classe com duas bases do Qt
+
+Acrescentei ao fim de `gui/janela_do_acervo.hpp` a classe `Duplicada : public QWidget, public QLabel`, com `Q_OBJECT`. São duas mensagens, de dois programas diferentes.
+
+O **moc** é o primeiro a falar, antes de qualquer compilação. É um aviso, e diz que o Qt não aceita o desenho:
+
+```
+AutoMoc: /home/mikael-rodrigues/Projetos/trabalho_poo/gui/janela_do_acervo.hpp:51:1: warning: Class Duplicada inherits from two QObject subclasses QWidget and QLabel. This is not supported!
+```
+
+O **compilador** vem depois. Com o portão ligado, o primeiro erro foi o aviso `inaccessible-base` promovido a erro pelo `-Werror`, já que `QLabel` também deriva de `QWidget`:
+
+```
+/home/mikael-rodrigues/Projetos/trabalho_poo/gui/janela_do_acervo.hpp:49:7: error: direct base ‘QWidget’ inaccessible in ‘Duplicada’ due to ambiguity [-Werror=inaccessible-base]
+   49 | class Duplicada : public QWidget, public QLabel {
+      |       ^~~~~~~~~
+cc1plus: all warnings being treated as errors
+```
+
+Esse erro para o build antes de compilar o código do moc. Rodei de novo com `make -k`, para o build seguir depois do primeiro erro, e aí apareceu o diamante:
+
+```
+/home/mikael-rodrigues/Projetos/trabalho_poo/build/janela_autogen/DMHXEJ42XS/moc_janela_do_acervo.cpp: In static member function ‘static void Duplicada::qt_static_metacall(QObject*, QMetaObject::Call, int, void**)’:
+/home/mikael-rodrigues/Projetos/trabalho_poo/build/janela_autogen/DMHXEJ42XS/moc_janela_do_acervo.cpp:125:43: error: ‘QObject’ is an ambiguous base of ‘Duplicada’
+  125 |     auto *_t = static_cast<Duplicada *>(_o);
+      |                                           ^
+```
+
+As duas dizem coisas diferentes. O moc recusa o desenho: um objeto do Qt só pode ter um `QObject`. O compilador mostra a consequência: `Duplicada` tem dois subobjetos `QObject`, um vindo de `QWidget` e outro de `QLabel`, e a conversão para `QObject*` não sabe qual dos dois escolher.
+
 ## Uso de assistente de IA
 
 **Assistente:** Claude Code (Claude Opus 5.5).
@@ -109,5 +176,5 @@ cc1plus: all warnings being treated as errors
 - Afirmou que o `main` percorria o acervo só por referência const, mas um dos laços usava o acervo não-const. Corrigido depois de conferir o texto contra o código.
 
 **Unidade III:**
-- **Para quê:** a partir do enunciado do exercício e do roteiro das Aulas 18 a 20, o assistente auxiliou propondo onde cada requisito cabia no tema. Ele escreveu `Colecao<T>`, `ContadorDeInstancias<T>`, a hierarquia de erros e a catalogação por fichas.
+- **Para quê:** a partir do enunciado do exercício e do roteiro das Aulas 18 a 20, o assistente auxiliou propondo onde cada requisito cabia no tema. Ele ajudou a escrever `Colecao<T>`, `ContadorDeInstancias<T>`, a hierarquia de erros e a catalogação por fichas.
 - **O que ele errou:** na primeira captura das quebras, filtrou a saída do compilador com `grep` e cortou as mensagens pela metade, o que não atende ao pedido de "mensagem inteira". Refez as quebras e copiou a saída completa.
