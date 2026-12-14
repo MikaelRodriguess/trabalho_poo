@@ -1,19 +1,25 @@
 # Makefile fino: só delega ao CMake. Toda a configuração mora no CMakeLists.txt.
-BUILD := build
-DEMO  := $(BUILD)/demo
-SAIDA := $(BUILD)/saida.txt
+#   make GUI=OFF ...  constrói sem o front-end Qt (o Qt nem é procurado)
+BUILD  := build
+DEMO   := $(BUILD)/demo
+JANELA := $(BUILD)/janela
+SAIDA  := $(BUILD)/saida.txt
+GUI    ?= ON
 
-.PHONY: all roda verifica limpa
+.PHONY: all roda janela verifica limpa
 
 all:
-	cmake -S . -B $(BUILD)
+	cmake -S . -B $(BUILD) -DBIBLIOTECA_GUI=$(GUI)
 	cmake --build $(BUILD)
 
 roda: all
 	./$(DEMO)
 
-# O portão: compila (com -Werror, aplicado pelo CMakeLists.txt), roda e exige
-# que o programa termine sem erro e que a última linha seja exatamente vivos=0.
+janela: all
+	./$(JANELA)
+
+# O portão: compila (com -Werror, aplicado pelo CMakeLists.txt), roda o
+# terminal e exige que a última linha seja exatamente vivos=0.
 verifica: all
 	./$(DEMO) > $(SAIDA)
 	@cat $(SAIDA)
