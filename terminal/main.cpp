@@ -15,6 +15,7 @@
 #include "biblioteca/item_acervo.hpp"
 #include "biblioteca/livro.hpp"
 #include "biblioteca/revista.hpp"
+#include "visor_de_terminal.hpp"
 
 using biblioteca::Acervo;
 using biblioteca::Dvd;
@@ -33,18 +34,6 @@ void imprimir_contadores(const char* momento) {
             << " criados=" << Livro::criados << " | revistas vivos=" << Revista::vivos
             << " criados=" << Revista::criados << " | dvds vivos=" << Dvd::vivos
             << " criados=" << Dvd::criados << " | total vivos=" << vivos_total() << "\n";
-}
-
-// Uma linha por ficha: o variant obriga a olhar as duas possibilidades.
-void mostrar_interpretacao(std::string_view ficha, Acervo& destino) {
-  auto resultado = biblioteca::interpretar_ficha(ficha);
-  if (auto* item = std::get_if<std::unique_ptr<ItemAcervo>>(&resultado)) {
-    std::cout << "    aceita   : " << **item << "\n";
-    destino += std::move(*item);
-  } else {
-    std::cout << "    recusada : \"" << ficha << "\" -> "
-              << biblioteca::descrever(std::get<biblioteca::Recusa>(resultado)) << "\n";
-  }
 }
 
 void mostrar_busca(const Acervo& acervo, std::string_view titulo) {
@@ -144,9 +133,8 @@ int main() {
   {
     Acervo importado;
     std::cout << "  variant: fichas de dados/catalogo.txt\n";
-    for (const std::string& ficha : biblioteca::ler_fichas(CATALOGO_EXEMPLO)) {
-      mostrar_interpretacao(ficha, importado);
-    }
+    VisorDeTerminal visor(std::cout);
+    biblioteca::importar_catalogo(CATALOGO_EXEMPLO, importado, visor);
 
     std::cout << "  optional: busca no acervo importado\n";
     mostrar_busca(importado, "Cidade de Deus");

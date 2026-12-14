@@ -2,6 +2,7 @@
 
 #include <charconv>
 #include <fstream>
+#include <utility>
 #include <system_error>
 
 #include "biblioteca/dvd.hpp"
@@ -92,6 +93,29 @@ std::vector<std::string> ler_fichas(const std::filesystem::path& caminho) {
     fichas.push_back(linha);
   }
   return fichas;
+}
+
+bool catalogar_ficha(std::string_view ficha, Acervo& acervo, VisorDoAcervo& visor) {
+  auto resultado = interpretar_ficha(ficha);
+  if (const Recusa* motivo = std::get_if<Recusa>(&resultado)) {
+    visor.ficha_recusada(ficha, *motivo);
+    return false;
+  }
+  auto& item = std::get<std::unique_ptr<ItemAcervo>>(resultado);
+  const ItemAcervo& catalogado = *item;  // continua valendo: a posse muda, o objeto não
+  acervo += std::move(item);
+  visor.item_catalogado(catalogado);
+  return true;
+}
+
+std::size_t importar_catalogo(const std::filesystem::path& caminho, Acervo& acervo,
+                              VisorDoAcervo& visor) {
+  const std::vector<std::string> fichas = ler_fichas(caminho);
+  std::size_t aceitas = 0;
+  for (const std::string& ficha : fichas) {
+    if (catalogar_ficha(ficha, acervo, visor)) ++aceitas;
+  }
+  return aceitas;
 }
 
 }  // namespace biblioteca

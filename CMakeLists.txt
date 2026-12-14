@@ -11,7 +11,11 @@ set(PORTAO_DE_AVISOS
     -Wconversion -Wsign-conversion -Wnon-virtual-dtor -Wdouble-promotion
     -Wformat=2 -Werror)
 
-# As classes do domínio: uma biblioteca que não conhece std::cout.
+# Caminho absoluto do catálogo de exemplo: a demonstração acha o arquivo
+# qualquer que seja a pasta de onde ela é executada.
+set(CATALOGO_EXEMPLO "${CMAKE_CURRENT_SOURCE_DIR}/dados/catalogo.txt")
+
+# O núcleo: as classes do domínio. Não conhece o terminal nem o Qt.
 add_library(biblioteca_core
     src/item_acervo.cpp
     src/livro.cpp
@@ -23,11 +27,11 @@ add_library(biblioteca_core
 target_include_directories(biblioteca_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(biblioteca_core PRIVATE ${PORTAO_DE_AVISOS})
 
-# O programa de demonstração, que é quem imprime.
-add_executable(demo src/main.cpp)
+# Front-end 1: o terminal (a demonstração das seções 1 a 5).
+add_executable(demo
+    terminal/main.cpp
+    terminal/visor_de_terminal.cpp)
+target_include_directories(demo PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/terminal)
 target_link_libraries(demo PRIVATE biblioteca_core)
 target_compile_options(demo PRIVATE ${PORTAO_DE_AVISOS})
-# Caminho absoluto do catálogo de exemplo: a demonstração acha o arquivo
-# qualquer que seja a pasta de onde ela é executada.
-target_compile_definitions(demo PRIVATE
-    CATALOGO_EXEMPLO="${CMAKE_CURRENT_SOURCE_DIR}/dados/catalogo.txt")
+target_compile_definitions(demo PRIVATE CATALOGO_EXEMPLO="${CATALOGO_EXEMPLO}")
