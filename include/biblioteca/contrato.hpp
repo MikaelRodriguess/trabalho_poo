@@ -14,6 +14,7 @@
 #include "biblioteca/livro.hpp"
 #include "biblioteca/renovavel.hpp"
 #include "biblioteca/revista.hpp"
+#include "biblioteca/visor_do_acervo.hpp"
 
 // (a) R5: a base é abstrata
 static_assert(std::is_abstract_v<biblioteca::ItemAcervo>,
@@ -88,3 +89,12 @@ static_assert(std::is_base_of_v<biblioteca::ContadorDeInstancias<biblioteca::Dvd
               "T4: Dvd deve herdar de ContadorDeInstancias<Dvd>, e nao de outro T");
 static_assert(!std::is_polymorphic_v<biblioteca::ContadorDeInstancias<biblioteca::Livro>>,
               "T4: a base do CRTP nao pode ter funcao virtual (nao e usada por ponteiro)");
+
+// Unidade III, segundo front-end (C4): o contrato que o terminal e a janela
+// cumprem é uma interface pura, sem dados. É o que torna segura a herança
+// múltipla da janela do front-end gráfico, que também deriva do framework.
+static_assert(std::is_abstract_v<biblioteca::VisorDoAcervo> &&
+                  std::has_virtual_destructor_v<biblioteca::VisorDoAcervo>,
+              "C4: VisorDoAcervo deve ser abstrata e ter destrutor virtual");
+static_assert(sizeof(biblioteca::VisorDoAcervo) == sizeof(void*),
+              "C4: VisorDoAcervo nao pode ter dados, apenas o ponteiro da vtable");
