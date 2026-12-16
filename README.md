@@ -6,16 +6,29 @@ Nem todo item aceita renovação. O livro pode ter o empréstimo prorrogado até
 
 Na Unidade III, o acervo virou o template `Colecao<T>`, que também serve para a estante de livros didáticos (`Colecao<Livro>`); os contadores viraram uma base CRTP; e a catalogação a partir de fichas de texto passou a declarar no tipo o que pode dar errado: `optional` na busca, `variant` com o motivo da recusa e exceções quando não há o que devolver.
 
+No exercício final da Unidade III, o mesmo núcleo ganhou um segundo front-end, uma janela em Qt 6, sem que o terminal fosse apagado. O mesmo `make` produz dois executáveis, `demo` (terminal) e `janela` (Qt), que ligam contra a mesma biblioteca `biblioteca_core`. O núcleo não inclui nada do Qt nem do terminal, e a GUI pode ser desligada: nesse caso o Qt nem é procurado.
+
 ## Como compilar e rodar
 
-Requisitos: CMake 3.16 ou superior, um compilador C++17 (GCC ou Clang) e `make`.
+Requisitos: CMake 3.16 ou superior, um compilador C++17 (GCC ou Clang) e `make`. Para a janela, também o Qt 6.2 ou superior com o módulo Widgets (no Ubuntu, `sudo apt install qt6-base-dev`). Sem o Qt, use `GUI=OFF`.
 
 | Comando | O que faz |
 |---|---|
-| `make` | configura e compila em `build/` |
-| `make roda` | compila e executa a demonstração |
-| `make verifica` | compila sob o portão de avisos (`-Werror`), roda e confere que a última linha é `vivos=0` |
+| `make` | configura e compila em `build/` os dois executáveis: `demo` e `janela` |
+| `make roda` | compila e executa o front-end de terminal (`build/demo`) |
+| `make janela` | compila e abre a janela Qt (`build/janela`) |
+| `make verifica` | compila sob o portão de avisos (`-Werror`), roda o terminal e confere que a última linha é `vivos=0` |
 | `make limpa` | apaga a pasta `build/` |
+
+A GUI é controlada pela opção `BIBLIOTECA_GUI` do CMake, ligada por padrão. `make GUI=OFF` (ou `make GUI=OFF roda`, `make GUI=OFF verifica`) constrói só o núcleo e o terminal, sem chamar o `find_package` do Qt. Direto pelo CMake:
+
+```
+cmake -S . -B build -DBIBLIOTECA_GUI=OFF   # sem Qt: só build/demo
+cmake -S . -B build -DBIBLIOTECA_GUI=ON    # com Qt: build/demo e build/janela
+cmake --build build
+```
+
+Ao trocar de `ON` para `OFF` na mesma pasta, rode `make limpa` antes, para não sobrar o `janela` da construção anterior.
 
 ## As classes
 
@@ -29,23 +42,30 @@ Requisitos: CMake 3.16 ou superior, um compilador C++17 (GCC ou Clang) e `make`.
 | `Colecao<T>` | Template (Unidade III): coleção dona dos itens. Reexpõe só `size`, `empty`, `begin` e `end`; a inserção é só por `operator+=`. Tem `buscar()` (`optional`), `quantos_emprestados()` e `resumo()` (com `if constexpr`). `Acervo = Colecao<ItemAcervo>` e `EstanteDeLivros = Colecao<Livro>`. | **privada**: `private std::vector<std::unique_ptr<T>>` |
 | `ContadorDeInstancias<T>` | Base CRTP com `vivos` e `criados` estáticos; cada concreta herda com o próprio tipo e tem contadores separados. | Base não virtual, com construtor, cópia e destrutor protegidos |
 | `ErroDeBiblioteca`, `FichaInvalida`, `CatalogoInacessivel` | Exceções do projeto: a raiz e duas folhas, uma de conteúdo (a ficha não serve, guarda a `Recusa`) e uma de acesso (o arquivo não pode ser lido, guarda o caminho e o `error_code`). | `public std::runtime_error` → `public ErroDeBiblioteca` |
+| `VisorDoAcervo` | Interface de domínio: quem acompanha a catalogação é avisado de cada item aceito (`item_catalogado`) e de cada ficha recusada, com o motivo (`ficha_recusada`). Não tem dados. | Raiz. Só funções puras e destrutor virtual. |
+| `VisorDeTerminal` (em `terminal/`) | O visor do terminal: imprime uma linha por ficha. | `final`, `public VisorDoAcervo` |
+| `JanelaDoAcervo` (em `gui/`) | A janela Qt: dona de um `Acervo`, mostra os itens numa `QListWidget`, as recusas num `QLabel` e o catálogo inacessível num `QMessageBox`. | `final`, **múltipla**: `public QWidget, public VisorDoAcervo` (o `QWidget` tem de vir primeiro) |
 
-A catalogação (`catalogacao.hpp`) lê fichas de texto como `livro;Dom Casmurro;1899;Machado de Assis`. `interpretar_ficha()` devolve `std::variant<std::unique_ptr<ItemAcervo>, Recusa>`, em que `Recusa` é um `enum class` com seis motivos; `exigir_ficha()` faz a mesma validação e lança `FichaInvalida`; `ler_fichas()` lê o arquivo e lança `CatalogoInacessivel`. O catálogo de exemplo fica em `dados/catalogo.txt`.
+A catalogação (`catalogacao.hpp`) lê fichas de texto como `livro;Dom Casmurro;1899;Machado de Assis`. `interpretar_ficha()` devolve `std::variant<std::unique_ptr<ItemAcervo>, Recusa>`, em que `Recusa` é um `enum class` com seis motivos; `exigir_ficha()` faz a mesma validação e lança `FichaInvalida`; `ler_fichas()` lê o arquivo e lança `CatalogoInacessivel`. O catálogo de exemplo fica em `dados/catalogo.txt`. Para os dois front-ends, o núcleo oferece `catalogar_ficha()` e `importar_catalogo()`, que põem as fichas aceitas no acervo e avisam o `VisorDoAcervo` de cada resultado. O texto de cada motivo de recusa vem de `descrever(Recusa)`, a mesma função nos dois front-ends.
 
-O arquivo `include/biblioteca/contrato.hpp` reúne, em `static_assert`, as propriedades do desenho (base abstrata, interface sem dados, concretas `final`, herança múltipla e privada e, desde a Unidade III, os tipos distintos do template e o contador CRTP de cada concreta). Ele é incluído pelo `main.cpp`, então o projeto não compila se alguma deixar de valer.
+O arquivo `include/biblioteca/contrato.hpp` reúne, em `static_assert`, as propriedades do desenho (base abstrata, interface sem dados, concretas `final`, herança múltipla e privada e, desde a Unidade III, os tipos distintos do template e o contador CRTP de cada concreta). Ele é incluído pelo `terminal/main.cpp`, então o projeto não compila se alguma deixar de valer.
 
 ## Estrutura
 
 ```
-include/biblioteca/   cabeçalhos (um por classe ou template) e contrato.hpp
-src/                  implementações e main.cpp
-dados/catalogo.txt    fichas de catalogação usadas na seção 5 da demonstração
-CMakeLists.txt        biblioteca biblioteca_core + executável demo, portão de avisos
-Makefile              alvos make, roda, verifica e limpa
+include/biblioteca/   núcleo: cabeçalhos (um por classe ou template) e contrato.hpp
+src/                  núcleo: implementações (sem main e sem nada do Qt)
+terminal/             front-end 1: main.cpp e VisorDeTerminal (executável demo)
+gui/                  front-end 2: main.cpp e JanelaDoAcervo (executável janela, Qt 6)
+dados/catalogo.txt    fichas de catalogação usadas pelos dois front-ends
+CMakeLists.txt        biblioteca_core + demo + janela (esta dentro de if(BIBLIOTECA_GUI)), portão de avisos
+Makefile              alvos make, roda, janela, verifica e limpa; variável GUI=ON/OFF
 DECISAO.md            as decisões de desenho e o registro do uso de IA
 ```
 
 ## Saída de `make roda`
+
+A saída do terminal é a mesma da entrega anterior: a seção 5 agora passa por `importar_catalogo()` e pelo `VisorDeTerminal`, mas imprime as mesmas linhas.
 
 ```
 ./build/demo
@@ -98,3 +118,11 @@ DECISAO.md            as decisões de desenho e o registro do uso de IA
 
 vivos=0
 ```
+
+## O que a janela faz (`make janela`)
+
+Uma janela só, montada em código (sem Qt Designer nem `.ui`), com layouts aninhados que acompanham o redimensionamento:
+
+- **Ficha de catalogação:** um `QLineEdit` e o botão *Catalogar* (Enter também cataloga). Uma ficha válida, como `livro;Dom Casmurro;1899;Machado de Assis`, entra no acervo e aparece na lista. Uma ficha inválida, como `livro;Iracema;1865`, não entra, e o `QLabel` de status mostra o motivo, com o mesmo texto que o terminal imprime (`esperados 4 campos: tipo;titulo;ano;complemento`).
+- **Arquivo de catálogo:** já vem preenchido com `dados/catalogo.txt`. *Importar catalogo* cataloga as fichas do arquivo e resume quantas foram aceitas e recusadas, com o motivo de cada recusa. Um caminho que não existe abre um `QMessageBox` com o `what()` de `CatalogoInacessivel`, o caminho e o código de erro do sistema.
+- **A lista** (`QListWidget`) é refeita a partir do `Acervo` a cada mudança, e o título da janela mostra o `resumo()` da coleção.
