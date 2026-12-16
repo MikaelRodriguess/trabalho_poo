@@ -100,6 +100,22 @@ cc1plus: all warnings being treated as errors
 
 # Unidade III — o segundo front-end
 
+## 9. O que mudou de lugar no seu código para que a GUI fosse possível?
+
+A catalogação. No `main` do terminal havia a `mostrar_interpretacao()`, que interpretava a ficha, punha o item no acervo e imprimia "aceita" ou "recusada", tudo junto. Só a impressão era do terminal: decidir se a ficha serve e pôr o item no acervo é regra da biblioteca, e a janela precisaria repetir isso. Essa parte foi para o núcleo como `catalogar_ficha()` e `importar_catalogo()`, que avisam quem estiver na frente pela interface `VisorDoAcervo`. A impressão ficou no `VisorDeTerminal`, e o `main.cpp` saiu de `src/` para `terminal/`. A tradução de motivo em texto, `descrever(Recusa)`, já morava no núcleo desde a entrega anterior (`src/recusa.cpp`), então a janela só a chamou; não precisei de um segundo `switch`. No CMake, o caminho do catálogo de exemplo virou uma variável, para valer nos dois executáveis.
+
+## 10. Como se liga e desliga a GUI, e o que acontece com o `find_package` quando ela está desligada?
+
+A opção é `BIBLIOTECA_GUI`, ligada por padrão. Com a GUI ligada: `make` (ou `cmake -S . -B build && cmake --build build`), que produz `build/demo` e `build/janela`. Com a GUI desligada: `make GUI=OFF` (ou `cmake -S . -B build -DBIBLIOTECA_GUI=OFF && cmake --build build`), que produz só `build/demo`. O `find_package(Qt6 ...)`, o `AUTOMOC` e o alvo `janela` estão todos dentro do `if(BIBLIOTECA_GUI)`. Desligada, o CMake nem chega a essas linhas: o Qt não é procurado, e o projeto constrói numa máquina sem Qt. Para conferir, depois de configurar com `OFF`, `grep Qt6_DIR build/CMakeCache.txt` não acha nada, porque essa variável só é criada quando o `find_package` roda. Ao trocar de `ON` para `OFF` na mesma pasta, convém um `make limpa` antes; senão o executável `janela` da construção anterior continua em `build/`.
+
+## 11. O Qt cria widgets com `new` e você não escreve `delete`. Isso contradiz o que você aprendeu sobre posse?
+
+Não, porque são duas disciplinas de posse, cada uma do seu lado. Do lado do núcleo, a `JanelaDoAcervo` guarda o `Acervo` por valor, e o acervo é dono dos itens por `unique_ptr`, como no terminal. Do lado do Qt, cada widget nasce com `this` como pai (`new QLineEdit(this)`), e isso entrega a posse à janela pela árvore de objetos. Os ponteiros `campo_ficha_`, `lista_`, `status_` etc. só observam. Os `QHBoxLayout` nascem sem pai, mas o `addLayout` os entrega ao `QVBoxLayout`, que é da janela. A janela em si fica na pilha do `main` da GUI e não tem pai; ao sair de escopo, leva os filhos junto. A fronteira entre as duas posses é o `mostrar_acervo()`: ele percorre o acervo por `const unique_ptr&` e entrega à `QListWidget` só uma cópia do texto de `ficha()`, convertida por `para_qt()`. Nenhum item passa para o Qt, e a lista é refeita a partir do acervo a cada mudança. Do mesmo jeito, o `item_catalogado()` recebe o item por `const&` e não guarda nada.
+
+## 12. O Qt proíbe duas bases `QObject` em vez de resolvê-las com herança virtual. Por quê?
+
+Porque um `QObject` não é uma capacidade que se acumula, é uma identidade: tem nome, um pai, uma lista de filhos e as suas conexões. A `Duplicada` da quebra 3 teria dois de cada. Os widgets criados com ela como pai entrariam na lista de filhos de qual dos dois? Um `connect` com ela de receptor seria desfeito na destruição de qual deles? Para o `parent()` de um filho, ela seria quem? "Esta janela" deixaria de ser uma pergunta com resposta. A herança virtual juntaria os dois `QObject` num só, mas não resolveria o problema de domínio: `QWidget` e `QLabel` continuariam, cada um, achando que manda sozinho naquela identidade (e o `QLabel` já é um `QWidget`, então haveria duas janelas num objeto só). Por isso o Qt proíbe em vez de remendar. A herança múltipla que ele aceita é a que eu uso: um `QObject` só, e as outras bases sem estado, como `VisorDoAcervo`, que o `contrato.hpp` obriga a não ter dados, do mesmo jeito que `Renovavel` no `Livro`.
+
 ## O que o compilador disse
 
 As três quebras foram feitas de propósito, compiladas com `make` e desfeitas em seguida. O código do repositório é o correto.
@@ -175,6 +191,11 @@ As duas dizem coisas diferentes. O moc recusa o desenho: um objeto do Qt só pod
 - Escreveu que o `contrato.hpp` tinha 19 `static_assert`; são 17.
 - Afirmou que o `main` percorria o acervo só por referência const, mas um dos laços usava o acervo não-const. Corrigido depois de conferir o texto contra o código.
 
-**Unidade III:**
+**Unidade III — templates e erros:**
 - **Para quê:** a partir do enunciado do exercício e do roteiro das Aulas 18 a 20, o assistente auxiliou propondo onde cada requisito cabia no tema. Ele ajudou a escrever `Colecao<T>`, `ContadorDeInstancias<T>`, a hierarquia de erros e a catalogação por fichas.
 - **O que ele errou:** na primeira captura das quebras, filtrou a saída do compilador com `grep` e cortou as mensagens pela metade, o que não atende ao pedido de "mensagem inteira". Refez as quebras e copiou a saída completa.
+
+**Unidade III — o segundo front-end:**
+- **Para quê:** separar o terminal do núcleo (mover a catalogação para `catalogar_ficha`/`importar_catalogo` e criar a `VisorDoAcervo`), montar o bloco `if(BIBLIOTECA_GUI)` no CMake e escrever a `JanelaDoAcervo`.
+
+- **O que ele errou:** no README, escreveu que o núcleo não tinha "iostream de saída", mas o `item_acervo.hpp` declara o `operator<<` para `ostream`. Percebi ao conferir com `grep` e corrigi antes do commit.
